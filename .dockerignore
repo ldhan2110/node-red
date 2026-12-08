@@ -1,0 +1,40 @@
+# Dependencies — reinstalled inside the image.
+# NOTE: do NOT use **/node_modules — the Node-RED source lives under
+# packages/node_modules/, which that pattern would wrongly exclude.
+/node_modules
+packages/node_modules/**/node_modules
+
+# VCS / CI
+.git
+.github
+.gitignore
+.gitattributes
+
+# Dev tooling & agent/meta dirs (not needed at runtime)
+.claude
+.codegraph
+.code-review-graph
+devspec
+
+# Tests & coverage
+test
+coverage
+.nyc_output
+
+# Logs / temp
+*.log
+npm-debug.log*
+
+# Docker
+Dockerfile
+.dockerignore
+docker-compose*.yml
+
+# Other package manager's files (image builds with npm + package-lock.json)
+pnpm-lock.yaml
+pnpm-workspace.yaml
+
+# Editor / OS
+.vscode
+.idea
+.DS_Store
