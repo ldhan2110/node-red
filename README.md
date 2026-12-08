@@ -38,6 +38,7 @@ started.
   - [Shared Flows ↗](https://flows.nodered.org/search?type=flow)
   - [Node Collections ↗](https://flows.nodered.org/search?type=collection)
 - [Development](#development)
+- [Docker + MCP](#docker--mcp)
 - [Contributing](#contributing)
 - [Copyright and license](#copyright-and-license)
 
@@ -61,6 +62,71 @@ If you want to run the latest code from git, here's how to get started:
 4. Run
 
         npm start
+
+## Docker + MCP
+
+This image bundles [`node-red-contrib-mcp`](packages/node_modules/node-red-contrib-mcp),
+which serves a Model Context Protocol (MCP) endpoint at `/mcp` on the same port
+so AI agents can list nodes, read/write flows, and read runtime logs.
+
+### Build
+
+        docker build -t node-red:mcp .
+
+### Run
+
+Flows and credentials live in the `/data` volume. All security is configured
+through environment variables (`-e`) — nothing secret is baked into the image.
+
+**Local only (no auth).** The MCP endpoint answers loopback callers only, so
+host→container requests are refused. Good for a quick look, not for agents:
+
+        docker run -d --name node-red -p 1880:1880 -v nr_data:/data node-red:mcp
+
+**With a fixed MCP token (recommended for agents).** The token relaxes the
+loopback guard *and* is validated as a real bearer credential — remote agents
+connect by sending it:
+
+        docker run -d --name node-red -p 1880:1880 -v nr_data:/data \
+          -e NR_MCP_TOKEN=my-fixed-secret-token \
+          node-red:mcp
+
+**With editor login too.** Add admin credentials to also protect the editor UI:
+
+        docker run -d --name node-red -p 1880:1880 -v nr_data:/data \
+          -e NR_ADMIN_USER=admin \
+          -e NR_ADMIN_PASS=change-me \
+          -e NR_MCP_TOKEN=my-fixed-secret-token \
+          node-red:mcp
+
+### Environment variables
+
+| Variable | Effect |
+|----------|--------|
+| `NR_MCP_TOKEN` | Fixed MCP bearer token. Relaxes the `/mcp` loopback guard and is validated on every request. Agents send it as `Authorization: Bearer <token>`. |
+| `NR_ADMIN_USER` | Admin username — enables editor `adminAuth` when set. |
+| `NR_ADMIN_PASS` | Admin password (plaintext; bcrypt-hashed at boot). |
+| `NR_ADMIN_HASH` | Pre-computed bcrypt hash — use **instead of** `NR_ADMIN_PASS` (not reversible, safer than plaintext). |
+| `PORT` | Listen port (default `1880`). |
+
+With no variables set, `adminAuth` is off and the MCP endpoint is loopback-only.
+
+> [!TIP]
+> Prefer an `--env-file` or Docker secrets over inline `-e` for real
+> deployments — inline values are visible in `docker inspect` and the host
+> process list. `NR_ADMIN_HASH` avoids storing a reversible password.
+
+### Connecting an agent
+
+Point your agent's MCP config at `http://<host>:1880/mcp` with the token header.
+For example, Claude Code (CLI):
+
+        claude mcp add --transport http node-red http://localhost:1880/mcp \
+          --header "Authorization: Bearer my-fixed-secret-token"
+
+The editor's **User Settings → MCP Settings** pane shows this instance's exact
+endpoint and — when `NR_MCP_TOKEN` is set — ready-to-paste commands with the
+token already filled in for Claude Code, Cursor, Claude Desktop, and VS Code.
 
 ## Contributing
 
